@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>مكالمة الذكرى</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800;900&family=Tajawal:wght@300;400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#08070c;
+    --ink-2:#120f1c;
+    --ember:#e6482f;
+    --ember-2:#ff6b45;
+    --gold:#f2b544;
+    --gold-dim:#8a6a2c;
+    --mist:#ece7f5;
+    --mist-dim:#9d97b3;
+    --line: rgba(236,231,245,0.12);
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;}
+  body{
+    margin:0;
+    background:var(--ink);
+    color:var(--mist);
+    font-family:'Tajawal',sans-serif;
+    overflow:hidden;
+    height:100vh;
+    width:100vw;
+    position:relative;
+  }
+  .display{font-family:'Cairo',sans-serif;}
+
+  /* ---------- shared app frame ---------- */
+  #app{position:absolute; inset:0; overflow:hidden;}
+  .screen{
+    position:absolute; inset:0;
+    display:flex; flex-direction:column;
+    opacity:0; pointer-events:none;
+    transition:opacity .5s ease;
+  }
+  .screen.active{opacity:1; pointer-events:auto;}
+
+  /* ================= SETUP SCREEN ================= */
+  #setup{
+    background:
+      radial-gradient(120% 90% at 50% -10%, #241a2e 0%, transparent 60%),
+      var(--ink);
+    padding: calc(28px + var(--safe-top)) 22px calc(28px + var(--safe-bottom));
+    overflow-y:auto;
+  }
+  .setup-inner{max-width:460px; margin:0 auto; width:100%;}
+  .eyebrow{
+    font-size:12px; letter-spacing:.16em; color:var(--gold);
+    text-transform:uppercase; margin-bottom:6px; font-weight:700;
+  }
+  .setup-title{
+    font-size:30px; font-weight:900; line-height:1.25; margin:0 0 6px;
+    background:linear-gradient(90deg,#fff, var(--gold-dim));
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+  }
+  .setup-sub{color:var(--mist-dim); font-size:14.5px; margin:0 0 28px; line-height:1.7;}
+  .field{margin-bottom:20px;}
+  .field label{display:block; font-size:13px; color:var(--mist-dim); margin-bottom:8px; font-weight:500;}
+  .field input[type=text], .field input[type=datetime-local]{
+    width:100%; background:var(--ink-2); border:1px solid var(--line);
+    color:var(--mist); padding:14px 16px; border-radius:14px; font-size:15px;
+    font-family:'Tajawal',sans-serif;
+  }
+  .field input:focus{outline:2px solid var(--gold); outline-offset:1px;}
+  .upload-box{
+    border:1.5px dashed var(--line); border-radius:16px; padding:22px 16px;
+    text-align:center; cursor:pointer; background:var(--ink-2);
+    transition:border-color .2s;
+  }
+  .upload-box:hover{border-color:var(--gold-dim);}
+  .upload-box svg{width:26px; height:26px; margin-bottom:8px; color:var(--gold);}
+  .upload-box .u-title{font-weight:700; color:var(--mist); font-size:14.5px;}
+  .upload-box .u-sub{color:var(--mist-dim); font-size:12.5px; margin-top:4px;}
+  #fileInput{display:none;}
+  .thumbs{display:flex; flex-wrap:wrap; gap:8px; margin-top:14px;}
+  .thumb{
+    position:relative; width:64px; height:64px; border-radius:10px; overflow:hidden;
+    background:#000; flex-shrink:0; border:1px solid var(--line);
+  }
+  .thumb img, .thumb video{width:100%; height:100%; object-fit:cover; display:block;}
+  .thumb .rm{
+    position:absolute; top:2px; left:2px; width:18px; height:18px; border-radius:50%;
+    background:rgba(0,0,0,.65); color:#fff; font-size:12px; line-height:18px; text-align:center;
+    cursor:pointer; border:none;
+  }
+  .thumb .vid-badge{
+    position:absolute; bottom:2px; right:2px; background:rgba(0,0,0,.6); border-radius:5px;
+    padding:1px 4px; font-size:9px;
+  }
+  .cta{
+    margin-top:8px; width:100%; padding:16px; border-radius:16px; border:none;
+    background:linear-gradient(90deg, var(--ember), var(--gold));
+    color:#1a0d02; font-weight:800; font-size:16px; cursor:pointer;
+    font-family:'Cairo',sans-serif; letter-spacing:.01em;
+  }
+  .cta:disabled{opacity:.4; cursor:not-allowed;}
+  .cta:active{transform:scale(.98);}
+
+  /* ================= WAITING / LOCK SCREEN ================= */
+  #waiting{
+    background:
+      radial-gradient(140% 90% at 50% 0%, #2c1030 0%, transparent 55%),
+      linear-gradient(180deg, #0c0810 0%, #08070c 60%);
+    justify-content:space-between;
+    padding: calc(30px + var(--safe-top)) 24px calc(26px + var(--safe-bottom));
+  }
+  .w-top{text-align:center; margin-top:6px;}
+  .w-eyebrow{font-size:12px; letter-spacing:.2em; color:var(--mist-dim); text-transform:uppercase;}
+  .w-clock{font-size:64px; font-weight:900; margin:6px 0 0; font-variant-numeric:tabular-nums; letter-spacing:.02em;}
+  .w-date{color:var(--mist-dim); font-size:14px; margin-top:2px;}
+
+  .w-mid{text-align:center;}
+  .w-name{font-family:'Cairo',sans-serif; font-weight:900; font-size:26px; margin-bottom:14px; color:#fff;}
+  .countdown{display:flex; gap:10px; justify-content:center;}
+  .cd-cell{
+    background:var(--ink-2); border:1px solid var(--line); border-radius:14px;
+    width:64px; padding:12px 0; overflow:hidden;
+  }
+  .cd-num{font-family:'Cairo',sans-serif; font-weight:900; font-size:26px; display:block;
+    transition:transform .25s ease;}
+  .cd-label{font-size:10.5px; color:var(--mist-dim); margin-top:4px; display:block;}
+  .cd-flip{animation:flip .35s ease;}
+  @keyframes flip{
+    0%{transform:translateY(-10px); opacity:.2;}
+    100%{transform:translateY(0); opacity:1;}
+  }
+  .w-hint{color:var(--mist-dim); font-size:12.5px; margin-top:16px;}
+
+  .w-bottom{display:flex; flex-direction:column; align-items:center; gap:14px;}
+  .test-btn{
+    background:transparent; border:1px solid var(--line); color:var(--mist-dim);
+    padding:10px 18px; border-radius:999px; font-size:12.5px; cursor:pointer;
+    font-family:'Tajawal',sans-serif;
+  }
+  .test-btn:hover{border-color:var(--gold-dim); color:var(--gold);}
+  .edit-link{color:var(--mist-dim); font-size:12.5px; background:none; border:none; text-decoration:underline; cursor:pointer;}
+
+  /* ================= CALL SCREEN ================= */
+  #call{
+    background:
+      radial-gradient(120% 70% at 50% 0%, #4a1210 0%, transparent 55%),
+      linear-gradient(180deg,#1a0906 0%, #08070c 55%);
+    justify-content:space-between;
+    padding: calc(40px + var(--safe-top)) 26px calc(34px + var(--safe-bottom));
+    align-items:center; text-align:center;
+  }
+  .call-top{color:var(--mist-dim); font-size:13px; letter-spacing:.08em; margin-top:10px;}
+  .avatar-wrap{position:relative; width:150px; height:150px; margin:26px auto 18px;}
+  .ring{
+    position:absolute; inset:0; border-radius:50%;
+    border:2px solid var(--ember-2); opacity:0;
+    animation: pulse 2s ease-out infinite;
+  }
+  .ring.r2{animation-delay:.65s;}
+  .ring.r3{animation-delay:1.3s;}
+  @keyframes pulse{
+    0%{transform:scale(.85); opacity:.7;}
+    100%{transform:scale(1.55); opacity:0;}
+  }
+  .avatar{
+    position:absolute; inset:14px; border-radius:50%; overflow:hidden;
+    background:linear-gradient(135deg, var(--ember), var(--gold));
+    display:flex; align-items:center; justify-content:center;
+    font-family:'Cairo',sans-serif; font-weight:900; font-size:44px; color:#1a0d02;
+  }
+  .avatar img{width:100%; height:100%; object-fit:cover;}
+  .call-name{font-family:'Cairo',sans-serif; font-weight:900; font-size:27px; color:#fff;}
+  .call-status{color:var(--gold); font-size:14px; margin-top:8px;}
+  .eq{display:flex; gap:3px; justify-content:center; align-items:flex-end; height:16px; margin-top:10px;}
+  .eq span{width:3px; background:var(--gold); border-radius:2px; animation:eqbar 1s ease-in-out infinite;}
+  .eq span:nth-child(1){animation-delay:0s;height:6px;}
+  .eq span:nth-child(2){animation-delay:.15s;height:14px;}
+  .eq span:nth-child(3){animation-delay:.3s;height:9px;}
+  .eq span:nth-child(4){animation-delay:.45s;height:16px;}
+  .eq span:nth-child(5){animation-delay:.6s;height:7px;}
+  @keyframes eqbar{0%,100%{transform:scaleY(.4);}50%{transform:scaleY(1);}}
+
+  .call-actions{width:100%; max-width:360px;}
+  .call-btn-row{display:flex; justify-content:space-between; padding:0 6px; margin-bottom:26px;}
+  .round-btn{
+    display:flex; flex-direction:column; align-items:center; gap:8px; background:none; border:none; color:var(--mist-dim); cursor:pointer;
+  }
+  .round-btn .circ{
+    width:58px; height:58px; border-radius:50%; background:var(--ink-2); border:1px solid var(--line);
+    display:flex; align-items:center; justify-content:center; font-size:22px;
+  }
+  .round-btn span{font-size:11.5px;}
+
+  .slide-track{
+    position:relative; height:64px; border-radius:999px;
+    background:rgba(255,255,255,0.06); border:1px solid var(--line);
+    display:flex; align-items:center; overflow:hidden;
+  }
+  .slide-hint{position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    color:var(--mist-dim); font-size:13px; letter-spacing:.04em; pointer-events:none;}
+  .slide-fill{
+    position:absolute; inset:0; border-radius:999px;
+    background:linear-gradient(90deg, transparent, rgba(46,204,113,.35));
+    width:0%;
+  }
+  .slide-knob{
+    position:relative; z-index:2; width:52px; height:52px; margin-right:5px; border-radius:50%;
+    background:linear-gradient(135deg,#3ddc7c,#1fa855);
+    display:flex; align-items:center; justify-content:center; color:#fff; font-size:20px;
+    box-shadow:0 4px 14px rgba(31,168,85,.5);
+    touch-action:none; cursor:grab;
+  }
+
+  /* ================= SLIDESHOW ================= */
+  #slideshow{background:#000;}
+  .ss-progress{
+    display:flex; gap:5px; padding: calc(14px + var(--safe-top)) 14px 10px;
+  }
+  .ss-bar{flex:1; height:3px; background:rgba(255,255,255,.25); border-radius:3px; overflow:hidden;}
+  .ss-bar i{display:block; height:100%; width:0%; background:#fff; border-radius:3px;}
+  .ss-bar.done i{width:100%;}
+  .ss-head{
+    display:flex; align-items:center; justify-content:space-between; padding:0 16px 10px;
+  }
+  .ss-who{display:flex; align-items:center; gap:10px;}
+  .ss-avatar{width:32px; height:32px; border-radius:50%; background:linear-gradient(135deg,var(--ember),var(--gold)); flex-shrink:0;}
+  .ss-name{font-family:'Cairo',sans-serif; font-weight:800; font-size:14.5px; color:#fff;}
+  .ss-close{background:none; border:none; color:#fff; font-size:22px; cursor:pointer; padding:4px 10px;}
+  .ss-stage{
+    position:relative; flex:1; overflow:hidden; margin:0 10px; border-radius:18px; background:#111;
+  }
+  .ss-item{
+    position:absolute; inset:0; opacity:0; transition:opacity .45s ease;
+    display:flex; align-items:center; justify-content:center; background:#000;
+  }
+  .ss-item.active{opacity:1;}
+  .ss-item img, .ss-item video{width:100%; height:100%; object-fit:cover; display:block;}
+  .ss-item.active img{animation: kenburns 6s ease-out forwards;}
+  @keyframes kenburns{
+    0%{transform:scale(1.06) translate(0,0);}
+    100%{transform:scale(1.16) translate(-1%,-1%);}
+  }
+  .ss-tap{position:absolute; inset:0; display:flex;}
+  .ss-tap div{flex:1;}
+  .ss-caption{
+    position:absolute; bottom:0; right:0; left:0; padding:16px 18px 20px;
+    background:linear-gradient(0deg, rgba(0,0,0,.65), transparent);
+    text-align:right; font-size:13.5px; color:#f2eefb;
+  }
+  .ss-end{
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px;
+    height:100%; text-align:center; padding:20px;
+  }
+  .ss-end .display{font-size:22px; font-weight:900;}
+  .ss-restart{background:linear-gradient(90deg,var(--ember),var(--gold)); border:none; color:#1a0d02;
+    font-weight:800; padding:12px 26px; border-radius:999px; cursor:pointer; font-family:'Cairo',sans-serif;}
+
+  @media (prefers-reduced-motion: reduce){
+    .ring, .eq span, .ss-item.active img{animation:none !important;}
+  }
+</style>
+</head>
+<body>
+
+<div id="app">
+
+  <!-- ===================== SETUP ===================== -->
+  <section id="setup" class="screen active">
+    <div class="setup-inner">
+      <div class="eyebrow">مكالمة الذكرى</div>
+      <h1 class="setup-title">جهّز مكالمة عيد ميلاد لا تُنسى</h1>
+      <p class="setup-sub">اختر الاسم والتاريخ، وارفع الصور والفيديوهات. عند حلول الموعد، سيرن الهاتف كمكالمة حقيقية، وعند الرد يظهر عرض للذكريات.</p>
+
+      <div class="field">
+        <label for="ownerName">اسم صاحب الذكرى</label>
+        <input type="text" id="ownerName" placeholder="مثال: سوكي" maxlength="30">
+      </div>
+
+      <div class="field">
+        <label for="targetDate">تاريخ ووقت المكالمة</label>
+        <input type="datetime-local" id="targetDate">
+      </div>
+
+      <div class="field">
+        <label>الصور والفيديوهات</label>
+        <div class="upload-box" id="uploadBox">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 16V4M12 4l-4 4M12 4l4 4"/><path d="M4 16v3a2 2 0 002 2h12a2 2 0 002-2v-3"/></svg>
+          <div class="u-title">اضغط لرفع الصور والفيديوهات</div>
+          <div class="u-sub">يمكن اختيار أكثر من ملف دفعة واحدة</div>
+        </div>
+        <input type="file" id="fileInput" accept="image/*,video/*" multiple>
+        <div class="thumbs" id="thumbs"></div>
+      </div>
+
+      <button class="cta" id="startBtn" disabled>حفظ والانتظار للمكالمة</button>
+    </div>
+  </section>
+
+  <!-- ===================== WAITING / LOCK ===================== -->
+  <section id="waiting" class="screen">
+    <div class="w-top">
+      <div class="w-eyebrow">بانتظار الموعد</div>
+      <div class="w-clock" id="liveClock">00:00</div>
+      <div class="w-date" id="liveDate">—</div>
+    </div>
+
+    <div class="w-mid">
+      <div class="w-name" id="waitName">الذكرى القادمة</div>
+      <div class="countdown">
+        <div class="cd-cell"><span class="cd-num" id="cdDays">0</span><span class="cd-label">يوم</span></div>
+        <div class="cd-cell"><span class="cd-num" id="cdHours">00</span><span class="cd-label">ساعة</span></div>
+        <div class="cd-cell"><span class="cd-num" id="cdMins">00</span><span class="cd-label">دقيقة</span></div>
+        <div class="cd-cell"><span class="cd-num" id="cdSecs">00</span><span class="cd-label">ثانية</span></div>
+      </div>
+      <div class="w-hint">سيرنّ الهاتف تلقائيًا عند وصول الموعد</div>
+    </div>
+
+    <div class="w-bottom">
+      <button class="test-btn" id="testCallBtn">تجربة المكالمة الآن ↻</button>
+      <button class="edit-link" id="editBtn">تعديل الإعداد</button>
+    </div>
+  </section>
+
+  <!-- ===================== INCOMING CALL ===================== -->
+  <section id="call" class="screen">
+    <div class="call-top">مكالمة واردة</div>
+    <div>
+      <div class="avatar-wrap">
+        <div class="ring"></div><div class="ring r2"></div><div class="ring r3"></div>
+        <div class="avatar" id="callAvatar">🎂</div>
+      </div>
+      <div class="call-name" id="callName">ذكرى عيد الميلاد</div>
+      <div class="call-status">تتصل الآن…</div>
+      <div class="eq"><span></span><span></span><span></span><span></span><span></span></div>
+    </div>
+
+    <div class="call-actions">
+      <div class="call-btn-row">
+        <button class="round-btn" id="declineBtn"><span class="circ">✕</span><span>رفض</span></button>
+        <button class="round-btn"><span class="circ">💬</span><span>رسالة</span></button>
+        <button class="round-btn"><span class="circ">⏰</span><span>تذكير</span></button>
+      </div>
+      <div class="slide-track" id="slideTrack">
+        <div class="slide-fill" id="slideFill"></div>
+        <div class="slide-hint">اسحب للرد</div>
+        <div class="slide-knob" id="slideKnob">📞</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== SLIDESHOW ===================== -->
+  <section id="slideshow" class="screen">
+    <div class="ss-progress" id="ssProgress"></div>
+    <div class="ss-head">
+      <div class="ss-who">
+        <div class="ss-avatar"></div>
+        <div class="ss-name" id="ssName">الذكريات</div>
+      </div>
+      <button class="ss-close" id="ssClose">✕</button>
+    </div>
+    <div class="ss-stage" id="ssStage"></div>
+  </section>
+
+</div>
+
+<script>
+(function(){
+  const $ = id => document.getElementById(id);
+  const screens = { setup:$('setup'), waiting:$('waiting'), call:$('call'), slideshow:$('slideshow') };
+  function show(name){
+    Object.values(screens).forEach(s=>s.classList.remove('active'));
+    screens[name].classList.add('active');
+  }
+
+  // ---------- state ----------
+  let media = []; // {url, type: 'image'|'video', name}
+  let ownerName = '';
+  let targetTime = null;
+  let waitTimer = null, clockTimer = null;
+
+  // ---------- setup: file upload ----------
+  const uploadBox = $('uploadBox'), fileInput = $('fileInput'), thumbs = $('thumbs');
+  uploadBox.addEventListener('click', ()=>fileInput.click());
+  fileInput.addEventListener('change', e=>{
+    Array.from(e.target.files).forEach(f=>{
+      const url = URL.createObjectURL(f);
+      const type = f.type.startsWith('video') ? 'video':'image';
+      media.push({url, type, name:f.name});
+    });
+    renderThumbs();
+    validate();
+    fileInput.value='';
+  });
+
+  function renderThumbs(){
+    thumbs.innerHTML='';
+    media.forEach((m,i)=>{
+      const el = document.createElement('div');
+      el.className='thumb';
+      el.innerHTML = (m.type==='image'
+        ? `<img src="${m.url}">`
+        : `<video src="${m.url}" muted></video><span class="vid-badge">فيديو</span>`)
+        + `<button class="rm" data-i="${i}">✕</button>`;
+      thumbs.appendChild(el);
+    });
+    thumbs.querySelectorAll('.rm').forEach(btn=>{
+      btn.addEventListener('click', ()=>{
+        const i = +btn.dataset.i;
+        media.splice(i,1);
+        renderThumbs();
+        validate();
+      });
+    });
+  }
+
+  const ownerInput = $('ownerName'), dateInput = $('targetDate'), startBtn = $('startBtn');
+  function validate(){
+    startBtn.disabled = !(ownerInput.value.trim() && dateInput.value && media.length>0);
+  }
+  ownerInput.addEventListener('input', validate);
+  dateInput.addEventListener('input', validate);
+
+  // default date/time = 2 minutes from now, so a real countdown works out of the box
+  const def = new Date(Date.now()+2*60000);
+  dateInput.value = def.toISOString().slice(0,16);
+
+  startBtn.addEventListener('click', ()=>{
+    ownerName = ownerInput.value.trim();
+    targetTime = new Date(dateInput.value).getTime();
+    $('waitName').textContent = ownerName ? `مكالمة عيد ميلاد ${ownerName}` : 'مكالمة الذكرى';
+    $('callName').textContent = ownerName || 'الذكرى القادمة';
+    $('ssName').textContent = ownerName ? `ذكريات ${ownerName}` : 'الذكريات';
+    const firstImg = media.find(m=>m.type==='image');
+    $('callAvatar').innerHTML = firstImg ? `<img src="${firstImg.url}">` : '🎂';
+    show('waiting');
+    startWaiting();
+  });
+
+  $('editBtn').addEventListener('click', ()=>{
+    clearInterval(waitTimer); clearInterval(clockTimer);
+    show('setup');
+  });
+
+  // ---------- waiting screen: live clock + countdown ----------
+  function startWaiting(){
+    tickClock();
+    clockTimer = setInterval(tickClock, 1000);
+    tickCountdown();
+    waitTimer = setInterval(tickCountdown, 1000);
+  }
+  function tickClock(){
+    const now = new Date();
+    $('liveClock').textContent = now.toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'});
+    $('liveDate').textContent = now.toLocaleDateString('ar-EG',{weekday:'long', day:'numeric', month:'long'});
+  }
+  function setCell(id,val){
+    const el = $(id);
+    if(el.textContent !== String(val)){
+      el.textContent = val;
+      el.classList.remove('cd-flip'); void el.offsetWidth; el.classList.add('cd-flip');
+    }
+  }
+  function tickCountdown(){
+    const diff = targetTime - Date.now();
+    if(diff <= 0){
+      clearInterval(waitTimer);
+      triggerCall();
+      return;
+    }
+    const d = Math.floor(diff/86400000);
+    const h = Math.floor(diff%86400000/3600000);
+    const m = Math.floor(diff%3600000/60000);
+    const s = Math.floor(diff%60000/1000);
+    setCell('cdDays', d);
+    setCell('cdHours', String(h).padStart(2,'0'));
+    setCell('cdMins', String(m).padStart(2,'0'));
+    setCell('cdSecs', String(s).padStart(2,'0'));
+  }
+
+  $('testCallBtn').addEventListener('click', ()=>{
+    clearInterval(waitTimer); clearInterval(clockTimer);
+    triggerCall();
+  });
+
+  // ---------- incoming call ----------
+  function triggerCall(){
+    show('call');
+    resetSlider();
+  }
+
+  $('declineBtn').addEventListener('click', ()=>{
+    show('waiting');
+    // give a fresh short countdown after decline (demo courtesy) if the real time already passed
+    if(targetTime - Date.now() <= 0){ targetTime = Date.now() + 15000; }
+    startWaiting();
+  });
+
+  // slide-to-answer
+  const track = $('slideTrack'), knob = $('slideKnob'), fill = $('slideFill');
+  let dragging=false, startX=0, trackWidth=0, knobSize=52;
+  function resetSlider(){
+    knob.style.transform='translateX(0)';
+    fill.style.width='0%';
+  }
+  function maxDrag(){ return track.clientWidth - knobSize - 10; }
+  function onDown(x){
+    dragging = true; startX = x; trackWidth = maxDrag();
+    knob.style.cursor='grabbing';
+  }
+  function onMove(x){
+    if(!dragging) return;
+    let delta = startX - x; // RTL: dragging left = positive progress visually to the right side start
+    // knob starts on the right (flex row-reverse-ish via ml-auto); compute progress moving left
+    let dx = -(x - startX);
+    dx = Math.max(0, Math.min(trackWidth, (startX - x)));
+    knob.style.transform = `translateX(${-dx}px)`;
+    fill.style.width = (dx/trackWidth*100)+'%';
+    if(dx >= trackWidth*0.92){ answer(); }
+  }
+  function onUp(){
+    if(!dragging) return;
+    dragging=false; knob.style.cursor='grab';
+    resetSlider();
+  }
+  knob.addEventListener('mousedown', e=>onDown(e.clientX));
+  window.addEventListener('mousemove', e=>onMove(e.clientX));
+  window.addEventListener('mouseup', onUp);
+  knob.addEventListener('touchstart', e=>onDown(e.touches[0].clientX), {passive:true});
+  window.addEventListener('touchmove', e=>{ if(dragging) onMove(e.touches[0].clientX); }, {passive:true});
+  window.addEventListener('touchend', onUp);
+  knob.addEventListener('click', ()=>{ if(!dragging) answer(); }); // tap also answers
+
+  // auto-answer shortly after ringing starts, mimicking the reference: call connects on its own
+  let autoAnswerTimer=null;
+  function armAutoAnswer(){
+    clearTimeout(autoAnswerTimer);
+    autoAnswerTimer = setTimeout(()=>{ if(screens.call.classList.contains('active')) answer(); }, 4200);
+  }
+  const origShow = show;
+
+  function answer(){
+    clearTimeout(autoAnswerTimer);
+    buildSlideshow();
+    show('slideshow');
+  }
+
+  // arm auto-answer whenever call screen becomes active
+  const callObserver = new MutationObserver(()=>{
+    if(screens.call.classList.contains('active')) armAutoAnswer();
+    else clearTimeout(autoAnswerTimer);
+  });
+  callObserver.observe(screens.call, {attributes:true, attributeFilter:['class']});
+
+  // ---------- slideshow ----------
+  const ssStage = $('ssStage'), ssProgress = $('ssProgress');
+  let ssIndex = 0, ssTimer = null;
+  const ITEM_MS = 4500;
+
+  function buildSlideshow(){
+    ssIndex = 0;
+    ssStage.innerHTML='';
+    ssProgress.innerHTML='';
+    media.forEach((m,i)=>{
+      const bar = document.createElement('div'); bar.className='ss-bar';
+      bar.innerHTML='<i></i>';
+      ssProgress.appendChild(bar);
+
+      const item = document.createElement('div');
+      item.className='ss-item';
+      item.dataset.i = i;
+      item.innerHTML = (m.type==='image'
+        ? `<img src="${m.url}">`
+        : `<video src="${m.url}" playsinline></video>`)
+        + `<div class="ss-caption">${i+1} / ${media.length}${ownerName? ' · ذكرى '+ownerName:''}</div>`;
+      ssStage.appendChild(item);
+    });
+    const tap = document.createElement('div');
+    tap.className='ss-tap';
+    tap.innerHTML='<div id="tapPrev"></div><div id="tapNext"></div>';
+    ssStage.appendChild(tap);
+    ssStage.querySelector('#tapNext').addEventListener('click', ()=>goTo(ssIndex+1));
+    ssStage.querySelector('#tapPrev').addEventListener('click', ()=>goTo(ssIndex-1));
+
+    goTo(0);
+  }
+
+  function goTo(i){
+    clearTimeout(ssTimer);
+    const items = ssStage.querySelectorAll('.ss-item');
+    items.forEach(it=>{
+      it.classList.remove('active');
+      const v = it.querySelector('video'); if(v){ v.pause(); v.currentTime=0; }
+    });
+    const bars = ssProgress.querySelectorAll('.ss-bar');
+    bars.forEach((b,idx)=>{
+      b.classList.toggle('done', idx < i);
+      const fillEl = b.querySelector('i');
+      if(idx===i){ fillEl.style.transition='none'; fillEl.style.width='0%'; }
+      else if(idx>i){ fillEl.style.transition='none'; fillEl.style.width='0%'; }
+    });
+
+    if(i >= media.length){ showEnd(); return; }
+    if(i < 0) i = 0;
+    ssIndex = i;
+    const active = items[i];
+    active.classList.add('active');
+
+    if(media[i].type==='video'){
+      const v = active.querySelector('video');
+      v.currentTime = 0;
+      v.play().catch(()=>{});
+      v.onended = ()=> goTo(ssIndex+1);
+      // animate its own bar based on duration once metadata known
+      v.onloadedmetadata = ()=>{
+        const bar = bars[i].querySelector('i');
+        bar.style.transition = `width ${v.duration}s linear`;
+        requestAnimationFrame(()=> bar.style.width='100%');
+      };
+    } else {
+      const bar = bars[i].querySelector('i');
+      requestAnimationFrame(()=>{
+        bar.style.transition = `width ${ITEM_MS}ms linear`;
+        bar.style.width='100%';
+      });
+      ssTimer = setTimeout(()=> goTo(ssIndex+1), ITEM_MS);
+    }
+  }
+
+  function showEnd(){
+    ssStage.innerHTML = `
+      <div class="ss-end">
+        <div style="font-size:44px;">🎉</div>
+        <div class="display">كل عام و${ownerName||'أنت'} بخير!</div>
+        <button class="ss-restart" id="ssRestart">إعادة العرض</button>
+      </div>`;
+    $('ssRestart').addEventListener('click', ()=> buildSlideshow());
+  }
+
+  $('ssClose').addEventListener('click', ()=>{
+    clearTimeout(ssTimer);
+    ssStage.querySelectorAll('video').forEach(v=>v.pause());
+    show('waiting');
+    targetTime = Date.now() + 24*3600000; // push next reminder a day out, purely cosmetic in this demo
+    startWaiting();
+  });
+
+})();
+</script>
+</body>
+</html>
